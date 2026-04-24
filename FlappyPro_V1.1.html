@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FlappyPro_V1.1</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ui-bg: rgba(15, 23, 42, 0.95);
+            --accent: #fcd34d; --text: #f8fafc; --sky: #7dd3fc;
+            --glass: rgba(255, 255, 255, 0.15);
+        }
+
+        body {
+            margin: 0; display: flex; justify-content: center; align-items: center;
+            height: 100vh; background: #020617; font-family: 'Quicksand', sans-serif;
+            overflow: hidden; color: var(--text); touch-action: manipulation;
+        }
+
+        #game-container { 
+            position: relative; border-radius: 40px; overflow: hidden; 
+            box-shadow: 0 40px 100px rgba(0,0,0,0.8);
+            border: 8px solid #1e293b; width: 340px; height: 540px;
+            background: var(--sky);
+        }
+
+        canvas { display: block; }
+
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(15px);
+            display: flex; justify-content: center; align-items: center; z-index: 100;
+        }
+
+        .card { 
+            background: var(--ui-bg); padding: 30px; border-radius: 35px; 
+            text-align: center; width: 280px; border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        h2 { margin-top: 0; font-weight: 700; color: var(--accent); text-transform: uppercase; }
+
+        .main-btn { 
+            width: 100%; padding: 14px; font-weight: 700; cursor: pointer; border: none; 
+            border-radius: 18px; text-transform: uppercase; margin-bottom: 10px;
+            transition: all 0.2s ease; font-family: 'Quicksand', sans-serif;
+        }
+        .main-btn:hover { transform: scale(1.02); filter: brightness(1.1); }
+
+        .btn-green { background: #10b981; color: white; }
+        .btn-blue { background: #3b82f6; color: white; }
+        .btn-purple { background: #8b5cf6; color: white; }
+        .btn-red { background: #ef4444; color: white; }
+
+        input {
+            width: 100%; padding: 14px; margin-bottom: 15px; border-radius: 15px; 
+            border: 2px solid #334155; background: #0f172a; color: white; text-align: center; font-size: 16px;
+        }
+
+        .stats-bar {
+            position: absolute; top: 15px; left: 15px; right: 15px; height: 60px;
+            background: var(--glass); backdrop-filter: blur(15px);
+            border-radius: 22px; display: grid; grid-template-columns: repeat(5, 1fr) 40px;
+            align-items: center; text-align: center; font-size: 10px; z-index: 10;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .stat-item b { display: block; font-size: 14px; color: #fff; }
+
+        /* Steuerungshilfe unten rechts (PC) */
+        #pc-controls-hint {
+            position: absolute; bottom: 20px; right: 20px;
+            background: var(--glass); backdrop-filter: blur(10px);
+            padding: 12px; border-radius: 15px; font-size: 11px;
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white; line-height: 1.5; z-index: 5;
+            display: none; /* Wird nur im PC-Modus eingeblendet */
+        }
+        #pc-controls-hint b { color: var(--accent); }
+
+        #mobile-fire-btn {
+            position: absolute; bottom: 35px; right: 35px;
+            width: 80px; height: 80px; background: rgba(239, 68, 68, 0.9);
+            border: 4px solid white; border-radius: 50%;
+            display: none; justify-content: center; align-items: center;
+            font-size: 32px; z-index: 50; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="device-screen" class="overlay">
+        <div class="card">
+            <h2>Hardware wählen</h2>
+            <button class="main-btn btn-blue" onclick="selectDevice('pc')">Laptop / PC</button>
+            <button class="main-btn btn-purple" onclick="selectDevice('mobile')">Smartphone</button>
+        </div>
+    </div>
+
+    <div id="login-screen" class="overlay hidden">
+        <div class="card">
+            <h2>Dein Pilot</h2>
+            <input type="text" id="gamertag" placeholder="Name..." maxlength="10">
+            <button class="main-btn btn-green" onclick="confirmLogin()">Bestätigen</button>
+        </div>
+    </div>
+
+    <div id="menu-screen" class="overlay hidden">
+        <div class="card">
+            <h2 id="welcome-text">FlappyPro_V1.1</h2>
+            <div id="skin-preview" style="width:50px; height:50px; border-radius:50%; margin: 15px auto; border: 3px solid white; background:#facc15;"></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px;">
+                <button class="btn-blue" style="border:none; border-radius:12px; padding:8px;" onclick="changeColor('#facc15')">Gelb</button>
+                <button class="btn-blue" style="border:none; border-radius:12px; padding:8px; background:#f472b6;" onclick="changeColor('#f472b6')">Pink</button>
+            </div>
+            <button class="main-btn btn-green" onclick="startGame('solo')">Starten</button>
+            <button class="main-btn btn-purple" onclick="openMultiplayer()">Multiplayer</button>
+        </div>
+    </div>
+
+    <div id="pc-controls-hint">
+        <b>Leertaste</b>: Fliegen<br>
+        <b>F-Taste</b>: Schießen<br>
+        <b>E-Taste</b>: SloMo / Pause
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-item"><span>Score</span><b id="ui-score">0</b></div>
+        <div class="stat-item"><span>Lücke</span><b id="ui-gap">180</b></div>
+        <div class="stat-item"><span>Speed</span><b id="ui-speed">100%</b></div>
+        <div class="stat-item"><span>SloMo</span><div style="width:30px; height:6px; background:rgba(0,0,0,0.3); margin:4px auto; border-radius:3px;"><div id="slomo-fill" style="height:100%; background:#a855f7; width:0%; border-radius:3px;"></div></div></div>
+        <div class="stat-item"><span>Ammo</span><b id="ui-ammo">0</b></div>
+        <div onclick="togglePause()" style="cursor:pointer; font-size:22px;">☰</div>
+    </div>
+
+    <div id="mobile-fire-btn">🚀</div>
+    <canvas id="gameCanvas" width="340" height="540"></canvas>
+
+    <div id="multi-screen" class="overlay hidden"><div class="card"><h2>Multiplayer</h2><input type="text" id="room-code" placeholder="Raum-Code..."><button class="main-btn btn-green" onclick="startGame('multi')">Bereit?</button><button class="main-btn btn-red" onclick="backToMenu()">Zurück</button></div></div>
+    <div id="gameover-screen" class="overlay hidden"><div class="card"><h2>Game Over</h2><h3 id="final-score" style="font-size: 45px; margin: 10px 0; color: var(--accent);">0</h3><button class="main-btn btn-green" onclick="startGame(currentMode)">Neustart</button><button class="main-btn btn-red" onclick="resetToMain()">Menü</button></div></div>
+</div>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const mobileFire = document.getElementById("mobile-fire-btn");
+    const pcHint = document.getElementById("pc-controls-hint");
+    
+    let deviceType = 'pc';
+    let bird = { x: 75, y: 270, v: 0, g: 0.18, lift: -3.8, color: "#facc15", name: "Player" };
+    let pipes = [], powerUps = [], projectiles = [], frame = 0, score = 0;
+    let currentGap = 180, speedFactor = 1.0, ammo = 0, isPaused = true, isGameOver = false;
+    let sloMoActive = 0, sloMoCooldown = 0, currentMode = 'solo';
+    let gameActive = false;
+
+    function selectDevice(t) { 
+        deviceType = t; 
+        hideAll(); 
+        document.getElementById("login-screen").classList.remove("hidden");
+        // Zeige den PC-Hint nur an, wenn PC ausgewählt wurde
+        if(t === 'pc') pcHint.style.display = "block";
+    }
+    
+    function confirmLogin() {
+        const n = document.getElementById("gamertag").value || "Pilot";
+        bird.name = n; document.getElementById("welcome-text").innerText = n;
+        hideAll(); document.getElementById("menu-screen").classList.remove("hidden");
+    }
+
+    function hideAll() { document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden')); }
+    function changeColor(c) { bird.color = c; document.getElementById("skin-preview").style.background = c; }
+    function openMultiplayer() { hideAll(); document.getElementById("multi-screen").classList.remove("hidden"); }
+    function backToMenu() { hideAll(); document.getElementById("menu-screen").classList.remove("hidden"); }
+    function resetToMain() { gameActive = false; isPaused = true; backToMenu(); }
+
+    function startGame(mode) {
+        currentMode = mode;
+        hideAll();
+        // Roter Button NUR bei mobile
+        mobileFire.style.display = (deviceType === 'mobile') ? "flex" : "none";
+        
+        bird.y = 270; bird.v = 0; pipes = []; powerUps = []; projectiles = []; score = 0;
+        currentGap = 180; speedFactor = 1.0; ammo = 0; frame = 0; 
+        isGameOver = false; isPaused = false; gameActive = true;
+        
+        updateUI();
+        requestAnimationFrame(loop);
+    }
+
+    function togglePause() { 
+        if(!gameActive || isGameOver) return; 
+        isPaused = !isPaused; 
+        if(!isPaused) requestAnimationFrame(loop); 
+    }
+
+    function shoot() {
+        if(ammo > 0 && !isPaused && !isGameOver && gameActive) {
+            ammo--; projectiles.push({ x: bird.x + 20, y: bird.y });
+            updateUI();
+        }
+    }
+
+    function loop() {
+        if(!gameActive || isPaused || isGameOver) return;
+
+        let ts = (sloMoActive > 0) ? 0.4 : 1.0;
+        if(sloMoActive > 0) sloMoActive--;
+        if(sloMoCooldown > 0) {
+            sloMoCooldown--;
+            document.getElementById("slomo-fill").style.width = (100 - (sloMoCooldown/1800)*100) + "%";
+        }
+
+        // Background
+        let grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, "#7dd3fc"); grad.addColorStop(1, "#e0f2fe");
+        ctx.fillStyle = grad; ctx.fillRect(0,0,canvas.width, canvas.height);
+
+        bird.v += bird.g * ts; bird.y += bird.v * ts;
+
+        if(frame % 100 === 0) {
+            let t = Math.random() * (canvas.height - currentGap - 180) + 90;
+            pipes.push({ x: canvas.width, top: t, passed: false });
+            if(Math.random() > 0.75) powerUps.push({ x: canvas.width + 30, y: t + currentGap/2, type: ['star','tire','bazooka'][Math.floor(Math.random()*3)] });
+        }
+
+        pipes.forEach((p, i) => {
+            p.x -= 2.2 * speedFactor * ts;
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(p.x, 0, 58, p.top);
+            ctx.fillRect(p.x, p.top + currentGap, 58, canvas.height);
+            ctx.fillStyle = "#10b981";
+            ctx.fillRect(p.x-2, p.top-12, 62, 12);
+            ctx.fillRect(p.x-2, p.top+currentGap, 62, 12);
+
+            if(bird.x+12 > p.x && bird.x-12 < p.x+58 && (bird.y-12 < p.top || bird.y+12 > p.top+currentGap)) isGameOver = true;
+            if(!p.passed && bird.x > p.x + 58) { score++; p.passed = true; currentGap = Math.max(75, currentGap-4); speedFactor = Math.min(1.8, speedFactor+0.03); updateUI(); }
+            if(p.x < -60) pipes.splice(i, 1);
+        });
+
+        powerUps.forEach((pu, i) => {
+            pu.x -= 2.2 * speedFactor * ts;
+            ctx.font = "26px Arial";
+            ctx.fillText(pu.type === 'star' ? "⭐" : pu.type === 'tire' ? "⚙️" : "🚀", pu.x-13, pu.y+10);
+            if(Math.hypot(bird.x-pu.x, bird.y-pu.y) < 28) {
+                if(pu.type === 'star') currentGap += 35;
+                if(pu.type === 'tire') speedFactor = Math.max(0.6, speedFactor - 0.2);
+                if(pu.type === 'bazooka') ammo += 3;
+                powerUps.splice(i, 1); updateUI();
+            }
+        });
+
+        projectiles.forEach((pr, i) => {
+            pr.x += 12; ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(pr.x, pr.y, 6, 0, Math.PI*2); ctx.fill();
+            pipes.forEach((p, pi) => {
+                if(pr.x > p.x && pr.x < p.x+58 && (pr.y < p.top || pr.y > p.top+currentGap)) { pipes.splice(pi, 1); projectiles.splice(i, 1); }
+            });
+        });
+
+        // Bird drawing
+        ctx.save(); ctx.translate(bird.x, bird.y);
+        ctx.rotate(Math.min(Math.PI/6, bird.v * 0.12));
+        ctx.fillStyle = bird.color;
+        ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(8,-5,6,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = "black"; ctx.beginPath(); ctx.arc(10,-5,2.5,0,Math.PI*2); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = "#1e293b"; ctx.font = "bold 13px Quicksand"; ctx.textAlign = "center";
+        ctx.fillText(bird.name, bird.x, bird.y - 30);
+
+        if(bird.y > canvas.height || bird.y < 0) isGameOver = true;
+        if(isGameOver) { gameActive = false; document.getElementById("final-score").innerText = score; document.getElementById("gameover-screen").classList.remove("hidden"); }
+        frame++; requestAnimationFrame(loop);
+    }
+
+    function updateUI() {
+        document.getElementById("ui-score").innerText = score;
+        document.getElementById("ui-gap").innerText = Math.round(currentGap);
+        document.getElementById("ui-speed").innerText = Math.round(speedFactor * 100) + "%";
+        document.getElementById("ui-ammo").innerText = ammo;
+    }
+
+    window.addEventListener("keydown", (e) => {
+        if(gameActive && !isPaused && !isGameOver) {
+            if(e.code === "Space") bird.v = bird.lift;
+            if(e.key.toLowerCase() === "f") shoot();
+        }
+        if(e.key.toLowerCase() === "e") togglePause();
+    });
+    canvas.addEventListener("touchstart", (e) => { if(gameActive && !isPaused && !isGameOver) bird.v = bird.lift; e.preventDefault(); }, {passive: false});
+    mobileFire.addEventListener("touchstart", (e) => { shoot(); e.stopPropagation(); });
+</script>
+</body>
+</html>
